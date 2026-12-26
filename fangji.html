@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>方剂学小题刷题</title>
+<style>
+  * { box-sizing: border-box; }
+  body { font-family: -apple-system,"PingFang SC","Microsoft YaHei",sans-serif; background:#f5f7fa; margin:0; padding:16px; color:#222; }
+  .wrap { max-width:760px; margin:0 auto; }
+  .back { display:inline-block; margin-bottom:8px; color:#3b82f6; text-decoration:none; font-size:14px; }
+  h1 { font-size:20px; text-align:center; margin:4px 0; }
+  .tabs { display:flex; gap:8px; justify-content:center; margin:12px 0 6px; flex-wrap:wrap; }
+  .tab { padding:8px 18px; border-radius:20px; border:1px solid #cbd5e1; background:#fff; color:#334155; font-size:14px; cursor:pointer; }
+  .tab.active { background:#3b82f6; color:#fff; border-color:#3b82f6; }
+  .sub { text-align:center; color:#888; font-size:13px; margin-bottom:14px; }
+  .bar { display:flex; gap:8px; flex-wrap:wrap; justify-content:center; margin-bottom:14px; }
+  button { padding:8px 16px; border:none; border-radius:8px; background:#3b82f6; color:#fff; font-size:14px; cursor:pointer; }
+  button:hover { background:#2563eb; }
+  button.ghost { background:#e5e7eb; color:#333; }
+  button.ghost:hover { background:#d1d5db; }
+  .card { background:#fff; border-radius:12px; padding:16px; box-shadow:0 1px 4px rgba(0,0,0,.06); margin-bottom:12px; }
+  .qnum { color:#3b82f6; font-weight:600; margin-right:6px; }
+  .qtext { font-size:15px; line-height:1.7; margin-bottom:12px; }
+  .opt { display:block; width:100%; text-align:left; padding:10px 12px; margin-bottom:8px; border:1px solid #e5e7eb; border-radius:8px; background:#fff; color:#222; font-size:14px; cursor:pointer; }
+  .opt:hover { border-color:#93c5fd; background:#f0f7ff; }
+  .opt.selected { border-color:#3b82f6; background:#eff6ff; }
+  .opt.correct { border-color:#22c55e; background:#ecfdf5; }
+  .opt.wrong { border-color:#ef4444; background:#fef2f2; }
+  .opt.disabled { cursor:default; }
+  .fill-row { display:flex; gap:8px; align-items:center; margin-bottom:8px; }
+  .fill-input { flex:1; padding:10px 12px; border:1px solid #cbd5e1; border-radius:8px; font-size:14px; }
+  .fill-btn { padding:10px 16px; border:none; border-radius:8px; background:#3b82f6; color:#fff; font-size:14px; cursor:pointer; }
+  .fill-answer { margin-top:6px; font-size:14px; color:#16a34a; font-weight:600; }
+  .fill-answer.wrong { color:#dc2626; }
+  .submit-row { text-align:center; margin:16px 0; }
+  .result { background:#fff; border-radius:12px; padding:20px; text-align:center; box-shadow:0 1px 4px rgba(0,0,0,.06); }
+  .score { font-size:36px; font-weight:700; color:#3b82f6; }
+  .detail { color:#666; font-size:14px; margin-top:8px; }
+  .hidden { display:none; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <a class="back" href="../">← 返回主页</a>
+  <h1>方剂学小题刷题</h1>
+  <div class="tabs">
+    <button class="tab active" id="tabSingle">单项选择题（40题）</button>
+    <button class="tab" id="tabMulti">多项选择题（10题）</button>
+    <button class="tab" id="tabFill">填空题（10题）</button>
+  </div>
+  <div class="sub">共 <span id="total">0</span> 题 · 自动判分 · 自动算正确率</div>
+  <div class="bar">
+    <button id="startBtn">开始 / 随机重做</button>
+    <button id="restartBtn" class="ghost">按原顺序重做</button>
+  </div>
+  <div id="quiz"></div>
+  <div id="submitArea" class="submit-row hidden">
+    <button id="submitAllBtn">提交本页全部答案</button>
+  </div>
+  <div id="result" class="result hidden">
+    <div class="score" id="scoreText">0%</div>
+    <div class="detail" id="detailText"></div>
+    <div class="bar" style="margin-top:16px;">
+      <button id="againBtn">再来一次（随机）</button>
+      <button id="wrongBtn" class="ghost">只刷错题</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const SINGLE = [
+  { q: "确立“八法”的医家与著作是（）。", o: ["程钟龄《医学心悟》","吴鞠通《温病条辨》","汪昂《医方集解》","张仲景《伤寒论》"], a: 0 },
+  { q: "下列哪一项不属于佐药（）。", o: ["佐助药","佐制药","反佐药","调和药"], a: 3 },
+  { q: "麻黄汤的主治是（）。", o: ["外感风寒表虚证","外感风寒表实证","外感风寒湿邪，内有蕴热证","温病初起，风热表证"], a: 1 },
+  { q: "桂枝汤中桂枝与芍药的配伍意义是（）。", o: ["辛开苦降","调和营卫","辛凉解表","调和肝脾"], a: 1 },
+  { q: "银翘散的君药是（）。", o: ["金银花、连翘","薄荷、牛蒡子","荆芥、淡豆豉","桔梗、竹叶"], a: 0 },
+  { q: "小柴胡汤的功效是（）。", o: ["疏肝解郁，养血健脾","透邪解郁，疏肝理脾","和解少阳","和解少阳，内泻热结"], a: 2 },
+  { q: "逍遥散的主治病机是（）。", o: ["阳郁厥逆","肝郁血虚脾弱","少阳阳明合病","肝胃不和"], a: 1 },
+  { q: "白虎汤的主治是（）。", o: ["热入营分证","阳明气分热盛证","三焦火毒热盛证","湿热黄疸"], a: 1 },
+  { q: "黄连解毒汤的配伍特点是（）。", o: ["辛开苦降","苦寒直折，纯泻无补","三补三泻","甘寒清热生津"], a: 1 },
+  { q: "芍药汤主治（）。", o: ["热毒血痢","湿热痢疾","虚寒久痢","协热下利"], a: 1 },
+  { q: "理中丸的功效是（）。", o: ["温中散寒，补气健脾","回阳救逆","温经散寒，养血通脉","温中补虚，降逆止呕"], a: 0 },
+  { q: "四逆汤的君药是（）。", o: ["干姜","附子","炙甘草","人参"], a: 1 },
+  { q: "四君子汤的主治是（）。", o: ["气血两虚证","脾胃气虚证","中气下陷证","脾胃阳虚证"], a: 1 },
+  { q: "补中益气汤中黄芪的作用是（）。", o: ["益气健脾，升阳举陷","益气生血","益气固表止汗","补气利水"], a: 0 },
+  { q: "六味地黄丸的配伍特点是（）。", o: ["纯补无泻","三补三泻，补泻兼施","阴中求阳","气血双补"], a: 1 },
+  { q: "“方从法出，法随证立”体现的方剂学核心思想是（）。", o: ["君臣佐使","以法统方","剂型变化","七方十剂"], a: 1 },
+  { q: "反佐药的含义是（）。", o: ["辅助君药加强治疗主病的药物","制约君、臣药峻烈之性，防其伤正","病重邪甚，防止拒药，配用与君药性味相反而相成的药","引导诸药直达病所的药物"], a: 2 },
+  { q: "九味羌活汤的主治证是（）。", o: ["外感风寒表虚证","外感风寒湿邪，内有蕴热证","温病初起，风热表证","邪热壅肺证"], a: 1 },
+  { q: "桑菊饮的功效侧重（）。", o: ["辛凉解表，清热解毒","疏风清热，宣肺止咳","辛凉疏表，清肺平喘","解肌发表，调和营卫"], a: 1 },
+  { q: "麻杏石甘汤中麻黄与石膏的配伍关系是（）。", o: ["麻黄、石膏共为君","石膏为君，麻黄为臣","相须辛温解表","辛开苦降，寒热平调"], a: 0 },
+  { q: "大柴胡汤的功效是（）。", o: ["和解少阳","透邪解郁，疏肝理脾","和解少阳，内泻热结","疏肝解郁，养血健脾"], a: 2 },
+  { q: "四逆散的主治病机是（）。", o: ["阳郁厥逆，肝脾不和","肝郁血虚脾弱","少阴阴盛阳衰","血虚受寒，寒凝经脉"], a: 0 },
+  { q: "清营汤的主治是（）。", o: ["阳明气分热盛","热入营分证","热入血分证","三焦火毒证"], a: 1 },
+  { q: "白头翁汤的功效是（）。", o: ["清热燥湿，调气和血","解表清里","清热解毒，凉血止痢","温中燥湿止痢"], a: 2 },
+  { q: "葛根芩连汤主治（）。", o: ["湿热痢疾","热毒血痢","协热下利","虚寒久痢"], a: 2 },
+  { q: "小建中汤的功效是（）。", o: ["温中散寒，补气健脾","温中补虚，和里缓急","回阳救逆","温经散寒，养血通脉"], a: 1 },
+  { q: "当归四逆汤的病机是（）。", o: ["阴寒内盛，阳气衰微","阳气内郁，不达四末","血虚受寒，寒凝经脉","脾肾阳虚，水湿内停"], a: 2 },
+  { q: "参苓白术散区别于四君子汤的主要功效是（）。", o: ["益气健脾","渗湿止泻","升阳举陷","益气生血"], a: 1 },
+  { q: "当归补血汤的君臣配伍是（）。", o: ["当归为君，黄芪为臣","黄芪为君，当归为臣","二者共为君药","二者共为佐药"], a: 1 },
+  { q: "肾气丸的配伍特点是（）。", o: ["三补三泻，纯补阴液","阴中求阳，少火生气","气血双补","纯补无泻"], a: 1 },
+  { q: "天王补心丹的主治是（）。", o: ["心火亢盛，阴血不足证","肝血不足，虚热内扰证","心肾阴虚，虚火内扰证","心脾两虚，气血不足证"], a: 2 },
+  { q: "清气化痰丸主治（）。", o: ["湿痰证","热痰证","寒痰证","风痰证"], a: 1 },
+  { q: "补阳还五汤的功效是（）。", o: ["活血化瘀，行气止痛","补气，活血，通络","温经散寒，祛瘀养血","活血祛瘀，散结止痛"], a: 1 },
+  { q: "平胃散的功效是（）。", o: ["燥湿运脾，行气和胃","宣畅气机，清利湿热","利水渗湿，温阳化气","清热利湿退黄"], a: 0 },
+  { q: "固冲汤的功效是（）。", o: ["滋阴清热，固经止血","益气健脾，固冲摄血","温经散寒，化瘀止血","收敛固涩，涩肠止泻"], a: 1 },
+  { q: "酸枣仁汤的功用是（）。", o: ["重镇安神，清心泻火","养血安神，清热除烦","滋阴降火，交通心肾","益气补血，健脾养心"], a: 1 },
+  { q: "二陈汤的君药是（）。", o: ["半夏","陈皮","茯苓","甘草"], a: 0 },
+  { q: "血府逐瘀汤的功效是（）。", o: ["补气活血通络","活血化瘀，行气止痛","温经散寒，祛瘀养血","活血祛瘀，散结止痛"], a: 1 },
+  { q: "真武汤的主治病机是（）。", o: ["脾虚湿盛","脾肾阳虚，水湿泛滥","水热互结","膀胱气化不利"], a: 1 },
+  { q: "真人养脏汤主治（）。", o: ["湿热泻痢","热毒血痢","久泻久痢，脾肾虚寒","食积泄泻"], a: 2 }
+];
+
+const MULTI = [
+  { q: "属于和解剂的方剂有（）。", o: ["小柴胡汤","逍遥散","四逆散","大柴胡汤","半夏泻心汤"], a: [0,1,2,3,4] },
+  { q: "理中丸的主治病证包括（）。", o: ["脾胃虚寒证","阳虚失血证","小儿慢惊","胸痹（中阳不足）","寒湿霍乱"], a: [0,1,2,3,4] },
+  { q: "属于辛凉解表剂的方剂有（）。", o: ["银翘散","桑菊饮","麻黄汤","桂枝汤","麻杏石甘汤"], a: [0,1,4] },
+  { q: "大承气汤的主治证候包括（）。", o: ["阳明腑实重证","热结旁流","热厥","痉病","发狂"], a: [0,1,2,3,4] },
+  { q: "归脾汤可以治疗（）。", o: ["心脾两虚之失眠健忘","脾不统血之便血崩漏","阴虚盗汗","气虚发热","中气下陷"], a: [0,1] },
+  { q: "属于补血剂的方剂是（）。", o: ["四物汤","当归补血汤","归脾汤","六味地黄丸","一贯煎"], a: [0,1,2] },
+  { q: "当归四逆汤的组成包含（）。", o: ["当归、桂枝","芍药、细辛","通草","大枣、甘草","附子、干姜"], a: [0,1,2,3] },
+  { q: "下列属于祛湿剂的方剂是（）。", o: ["平胃散","藿香正气散","三仁汤","真武汤","二陈汤"], a: [0,1,2,3] },
+  { q: "半夏泻心汤的配伍特点是（）。", o: ["辛开苦降","寒热并用","补泻兼施","行气活血","凉血止血"], a: [0,1,2] },
+  { q: "属于理血剂的方剂有（）。", o: ["血府逐瘀汤","补阳还五汤","温经汤","十灰散","真武汤"], a: [0,1,2,3] }
+];
+
+const FILL = [
+  { q: "半夏泻心汤主治寒热错杂之痞证，功用为____，____。", a: ["寒热平调","消痞散结"] },
+  { q: "二陈汤中____为君，____为臣，理气化痰。", a: ["半夏","橘红"] },
+  { q: "方剂组方的基本结构是____、____、____、____。", a: ["君","臣","佐","使"] },
+  { q: "八法：____、吐、下、和、温、清、消、补。", a: ["汗"] },
+  { q: "方剂的变化形式有____、____、____。", a: ["药味增减","剂量加减","剂型更换"] },
+  { q: "解表剂分为____、____、____三类。", a: ["辛温解表","辛凉解表","扶正解表"] },
+  { q: "白虎汤四大主症：____、____、____、____。", a: ["大热","大汗","大渴","脉洪大"] },
+  { q: "大承气汤煎服法要求：先煎____、____，大黄后下，芒硝溶服。", a: ["枳实","厚朴"] },
+  { q: "白头翁汤主治____；功效为____，____。", a: ["热毒血痢","清热解毒","凉血止痢"] },
+  { q: "补阳还五汤重用____为君，主治____之中风后遗症。", a: ["黄芪","气虚血瘀"] }
+];
+
+const LETTERS = ["A","B","C","D","E"];
+let mode = "single";
+let currentSet = [];
+let answered = 0, correct = 0, wrongIndices = [];
+let multiSelected = {};
+
+const quizEl = document.getElementById("quiz");
+const resultEl = document.getElementById("result");
+const submitArea = document.getElementById("submitArea");
+const totalEl = document.getElementById("total");
+
+function shuffle(arr) { const a = arr.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+function getPool() { if (mode === "single") return SINGLE; if (mode === "multi") return MULTI; return FILL; }
+
+function startQuiz(indices, shuffleOrder) {
+  currentSet = shuffleOrder ? shuffle(indices) : indices.slice();
+  answered = 0; correct = 0; wrongIndices = [];
+  multiSelected = {};
+  resultEl.classList.add("hidden");
+  quizEl.classList.remove("hidden");
+  submitArea.classList.add("hidden");
+  render();
+}
+
+function render() {
+  quizEl.innerHTML = "";
+  totalEl.textContent = currentSet.length;
+  const pool = getPool();
+  currentSet.forEach((qi, pos) => {
+    const q = pool[qi];
+    const card = document.createElement("div");
+    card.className = "card";
+    card.dataset.qi = qi;
+    const title = document.createElement("div");
+    title.className = "qtext";
+    title.innerHTML = `<span class="qnum">${pos + 1}.</span>${q.q}`;
+    card.appendChild(title);
+    if (mode === "single") {
+      q.o.forEach((opt, oi) => {
+        const btn = document.createElement("button");
+        btn.className = "opt";
+        btn.textContent = `${LETTERS[oi]}. ${opt}`;
+        btn.addEventListener("click", () => chooseSingle(card, qi, oi));
+        card.appendChild(btn);
+      });
+    } else if (mode === "multi") {
+      multiSelected[qi] = multiSelected[qi] || [];
+      q.o.forEach((opt, oi) => {
+        const btn = document.createElement("button");
+        btn.className = "opt";
+        btn.dataset.oi = oi;
+        btn.textContent = `${LETTERS[oi]}. ${opt}`;
+        btn.addEventListener("click", () => toggleMulti(card, qi, oi, btn));
+        card.appendChild(btn);
+      });
+    } else {
+      const row = document.createElement("div");
+      row.className = "fill-row";
+      const input = document.createElement("input");
+      input.className = "fill-input";
+      input.placeholder = `输入答案（共${q.a.length}空，按顺序用逗号隔开）`;
+      const btn = document.createElement("button");
+      btn.className = "fill-btn";
+      btn.textContent = "提交";
+      const answerEl = document.createElement("div");
+      answerEl.className = "fill-answer";
+      btn.addEventListener("click", () => submitFill(card, qi, input.value, answerEl, btn, input));
+      input.addEventListener("keydown", (e) => { if (e.key === "Enter") submitFill(card, qi, input.value, answerEl, btn, input); });
+      row.appendChild(input); row.appendChild(btn);
+      card.appendChild(row); card.appendChild(answerEl);
+    }
+    quizEl.appendChild(card);
+  });
+  if (mode === "multi") submitArea.classList.remove("hidden");
+}
+
+function chooseSingle(card, qi, oi) {
+  if (card.dataset.done) return;
+  card.dataset.done = "1";
+  const q = SINGLE[qi];
+  const buttons = card.querySelectorAll(".opt");
+  buttons.forEach((b, i) => {
+    b.classList.add("disabled");
+    if (i === q.a) b.classList.add("correct");
+    if (i === oi && oi !== q.a) b.classList.add("wrong");
+  });
+  answered++;
+  if (oi === q.a) correct++; else wrongIndices.push(qi);
+  if (answered === currentSet.length) showResult();
+}
+
+function toggleMulti(card, qi, oi, btn) {
+  if (card.dataset.done) return;
+  const arr = multiSelected[qi] || [];
+  const idx = arr.indexOf(oi);
+  if (idx >= 0) arr.splice(idx, 1); else arr.push(oi);
+  multiSelected[qi] = arr;
+  btn.classList.toggle("selected", arr.includes(oi));
+}
+
+function submitMultiAll() {
+  if (submitArea.dataset.done) return;
+  submitArea.dataset.done = "1";
+  answered = 0; correct = 0; wrongIndices = [];
+  currentSet.forEach(qi => {
+    const q = MULTI[qi];
+    const card = quizEl.querySelector(`.card[data-qi="${qi}"]`);
+    const selected = (multiSelected[qi] || []).slice().sort((a,b)=>a-b);
+    const expect = q.a.slice().sort((a,b)=>a-b);
+    const ok = selected.length === expect.length && selected.every((v,i) => v === expect[i]);
+    const buttons = card.querySelectorAll(".opt");
+    buttons.forEach((b, i) => {
+      b.classList.add("disabled");
+      if (expect.includes(i)) b.classList.add("correct");
+      if (selected.includes(i) && !expect.includes(i)) b.classList.add("wrong");
+    });
+    card.dataset.done = "1";
+    answered++;
+    if (ok) correct++; else wrongIndices.push(qi);
+  });
+  showResult();
+}
+
+function norm(s) { return (s || "").toString().replace(/\s+/g,"").replace(/[，,、;；。.\(\)（）]/g,"").toLowerCase(); }
+
+function submitFill(card, qi, inputVal, answerEl, btn, input) {
+  if (card.dataset.done) return;
+  card.dataset.done = "1";
+  const q = FILL[qi];
+  const userParts = inputVal.split(/[，,、;；\s]+/).filter(Boolean);
+  const userNorm = userParts.map(norm);
+  let ok = true;
+  for (let i = 0; i < q.a.length; i++) {
+    const expectNorm = norm(q.a[i]);
+    const hit = userNorm.some(u => u === expectNorm || u.includes(expectNorm) || expectNorm.includes(u));
+    if (!hit) { ok = false; break; }
+  }
+  answerEl.textContent = ok ? `✔ 正确！参考答案：${q.a.join("、")}` : `✘ 参考答案：${q.a.join("、")}`;
+  answerEl.classList.toggle("wrong", !ok);
+  input.disabled = true; btn.disabled = true; btn.style.opacity = "0.5";
+  answered++;
+  if (ok) correct++; else wrongIndices.push(qi);
+  if (answered === currentSet.length) showResult();
+}
+
+function showResult() {
+  const total = currentSet.length;
+  const rate = total ? Math.round(correct / total * 100) : 0;
+  document.getElementById("scoreText").textContent = rate + "%";
+  document.getElementById("detailText").textContent = `答对 ${correct} / ${total} 题，错 ${total - correct} 题`;
+  resultEl.classList.remove("hidden");
+}
+
+function switchMode(newMode) {
+  mode = newMode;
+  document.getElementById("tabSingle").classList.toggle("active", mode === "single");
+  document.getElementById("tabMulti").classList.toggle("active", mode === "multi");
+  document.getElementById("tabFill").classList.toggle("active", mode === "fill");
+  submitArea.dataset.done = "";
+  submitArea.classList.add("hidden");
+  startQuiz(getPool().map((_, i) => i), true);
+}
+
+document.getElementById("tabSingle").addEventListener("click", () => switchMode("single"));
+document.getElementById("tabMulti").addEventListener("click", () => switchMode("multi"));
+document.getElementById("tabFill").addEventListener("click", () => switchMode("fill"));
+document.getElementById("startBtn").addEventListener("click", () => startQuiz(getPool().map((_, i) => i), true));
+document.getElementById("restartBtn").addEventListener("click", () => startQuiz(getPool().map((_, i) => i), false));
+document.getElementById("submitAllBtn").addEventListener("click", submitMultiAll);
+document.getElementById("againBtn").addEventListener("click", () => startQuiz(getPool().map((_, i) => i), true));
+document.getElementById("wrongBtn").addEventListener("click", () => { if (!wrongIndices.length) { alert("没有错题"); return; } startQuiz(wrongIndices, true); });
+
+switchMode("single");
+</script>
+</body>
+</html>
