@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>中药药剂学 · 小题刷题</title>
+<style>
+  * { box-sizing: border-box; }
+  body { font-family: -apple-system,"PingFang SC","Microsoft YaHei",sans-serif; background:#f5f7fa; margin:0; padding:16px; color:#222; }
+  .wrap { max-width:760px; margin:0 auto; }
+  .nav { text-align:center; margin-bottom:12px; }
+  .nav a { display:inline-block; padding:6px 14px; background:#e5e7eb; border-radius:16px; color:#334155; text-decoration:none; font-size:14px; margin:4px; }
+  .nav a.curr { background:#3b82f6; color:#fff; }
+  h1 { font-size:20px; text-align:center; margin:4px 0; }
+  .tabs { display:flex; gap:8px; justify-content:center; margin:12px 0 6px; }
+  .tab { padding:8px 18px; border-radius:20px; border:1px solid #cbd5e1; background:#fff; color:#334155; font-size:14px; cursor:pointer; }
+  .tab.active { background:#3b82f6; color:#fff; border-color:#3b82f6; }
+  .sub { text-align:center; color:#888; font-size:13px; margin-bottom:14px; }
+  .bar { display:flex; gap:8px; flex-wrap:wrap; justify-content:center; margin-bottom:14px; }
+  button { padding:8px 16px; border:none; border-radius:8px; background:#3b82f6; color:#fff; font-size:14px; cursor:pointer; }
+  button:hover { background:#2563eb; }
+  button.ghost { background:#e5e7eb; color:#333; }
+  button.ghost:hover { background:#d1d5db; }
+  .card { background:#fff; border-radius:12px; padding:16px; box-shadow:0 1px 4px rgba(0,0,0,.06); margin-bottom:12px; }
+  .qnum { color:#3b82f6; font-weight:600; margin-right:6px; }
+  .qtext { font-size:15px; line-height:1.7; margin-bottom:12px; }
+  .opt { display:block; width:100%; text-align:left; padding:10px 12px; margin-bottom:8px; border:1px solid #e5e7eb; border-radius:8px; background:#fff; color:#222; font-size:14px; cursor:pointer; }
+  .opt:hover { border-color:#93c5fd; background:#f0f7ff; }
+  .opt.correct { border-color:#22c55e; background:#ecfdf5; }
+  .opt.wrong { border-color:#ef4444; background:#fef2f2; }
+  .opt.disabled { cursor:default; }
+  .fill-row { display:flex; gap:8px; align-items:center; margin-bottom:8px; }
+  .fill-input { flex:1; padding:10px 12px; border:1px solid #cbd5e1; border-radius:8px; font-size:14px; }
+  .fill-btn { padding:10px 16px; border:none; border-radius:8px; background:#3b82f6; color:#fff; font-size:14px; cursor:pointer; }
+  .fill-answer { margin-top:6px; font-size:14px; color:#16a34a; font-weight:600; }
+  .fill-answer.wrong { color:#dc2626; }
+  .result { background:#fff; border-radius:12px; padding:20px; text-align:center; box-shadow:0 1px 4px rgba(0,0,0,.06); }
+  .score { font-size:36px; font-weight:700; color:#3b82f6; }
+  .detail { color:#666; font-size:14px; margin-top:8px; }
+  .hidden { display:none; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="nav">
+    <a href="./">炮制学小题</a>
+    <a href="./fangji.html">方剂学小题</a>
+    <a class="curr" href="./yaojixue.html">药剂学小题</a>
+  </div>
+  <h1>中药药剂学 · 小题刷题</h1>
+  <div class="tabs">
+    <button class="tab active" id="tabChoice">单项选择题（60题）</button>
+    <button class="tab" id="tabFill">填空题（15题）</button>
+  </div>
+  <div class="sub">共 <span id="total">0</span> 题 · 自动判分 · 自动算正确率</div>
+  <div class="bar">
+    <button id="startBtn">开始 / 随机重做</button>
+    <button id="restartBtn" class="ghost">按原顺序重做</button>
+  </div>
+  <div id="quiz"></div>
+  <div id="result" class="result hidden">
+    <div class="score" id="scoreText">0%</div>
+    <div class="detail" id="detailText"></div>
+    <div class="bar" style="margin-top:16px;">
+      <button id="againBtn">再来一次（随机）</button>
+      <button id="wrongBtn" class="ghost">只刷错题</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ===== 单项选择题 60 题 =====
+const CHOICE = [
+  { q: "下列内容中，不属于中药药剂学研究范畴的是（）。", o: ["中药制剂的基本理论与处方设计","中药制剂的制备工艺与质量控制","中药有效成分化学结构的鉴定","中药制剂的合理应用与贮存"], a: 2 },
+  { q: "《中国药典》一部收载的主要内容是（）。", o: ["化学药品及其制剂","中药材、中药饮片、中药成方制剂及提取物","生物制品与血液制品","药用辅料与通用检验方法"], a: 1 },
+  { q: "中药剂型选择时，首先应考虑（）。", o: ["临床医疗与预防的需要","制剂生产设备条件","包装材料的美观性","药材的产地与价格"], a: 0 },
+  { q: "热压灭菌法常用的灭菌条件是（）。", o: ["100℃、30分钟","121℃、20分钟","160℃、2小时","180℃、1小时"], a: 1 },
+  { q: "注射剂灌封等无菌操作工序，其生产环境的洁净度应达到（）。", o: ["一般生产区","100级（A级）洁净区","十万级洁净区","B级洁净区"], a: 1 },
+  { q: "中药处方中，医师超剂量使用毒性中药时，调剂人员应当（）。", o: ["按原方照配","拒绝调配并要求医师再次签字确认后方可调配","自行减量后调配","征求患者意见后调配"], a: 1 },
+  { q: "汤剂的煎煮，一般应（）。", o: ["煎煮1次，60分钟","煎煮2次，头煎20～30分钟、二煎15～20分钟","煎煮3次，每次5分钟","煎煮1次，120分钟"], a: 1 },
+  { q: "药材采用超微粉碎（微米级）的最主要目的是（）。", o: ["降低药物的刺激性与毒性","破坏药材细胞壁，提高有效成分的溶出与提取效率","便于药材的干燥与贮存","防止挥发性成分散失"], a: 1 },
+  { q: "按《中国药典》药筛分号，一号筛的筛孔内径约为（）。", o: ["2.0mm","0.85mm","0.355mm","0.150mm"], a: 0 },
+  { q: "处方中各组分比例相差悬殊时，为保证混合均匀应采用（）。", o: ["等量递增法（配研法）","过筛混合法","搅拌混合法","研磨混合法"], a: 0 },
+  { q: "含糖类较多、黏性较大的药材（如熟地黄、枸杞子），宜采用的粉碎方法是（）。", o: ["串料（串研）法","低温粉碎法","湿法粉碎法","单独粉碎法"], a: 0 },
+  { q: "适用于贵重药材、毒性药材，且提取效率较高的浸提方法是（）。", o: ["浸渍法","渗漉法","煎煮法","回流法"], a: 1 },
+  { q: "采用连续回流提取器（索氏提取器）提取的主要优点是（）。", o: ["提取温度低，适于热敏成分","溶剂用量少且可反复利用，提取完全","以水为溶剂即可完成提取","提取液可直接浓缩为干浸膏"], a: 1 },
+  { q: "以乙醇为浸提溶剂时，乙醇体积分数越高，则（）。", o: ["对极性成分的溶解度越大","对亲脂性成分的溶解度越大","浸出的杂质越多","越不易挥发"], a: 1 },
+  { q: "浸提过程中保持较大浓度差的最有效措施是（）。", o: ["提高浸提温度","采用渗漉、搅拌或更换溶剂","延长浸提时间","增大药材粒度"], a: 1 },
+  { q: "包合技术中最常用的包合材料是（）。", o: ["α-环糊精","β-环糊精","γ-环糊精","淀粉"], a: 1 },
+  { q: "固体分散技术中选用聚乙二醇等水溶性载体的主要目的是（）。", o: ["实现缓释","提高难溶性药物的溶出度","掩盖不良气味","增加药物稳定性"], a: 1 },
+  { q: "药物被囊材包裹形成的微小胶囊状复合体称为（）。", o: ["微囊","脂质体","包合物","固体分散体"], a: 0 },
+  { q: "下列对中药制剂包装材料的要求，不正确的是（）。", o: ["无毒、不与药物发生反应","具有良好的阻隔性与机械强度","便于运输、贮存与使用","价格越高越好"], a: 3 },
+  { q: "除另有规定外，流浸膏剂每1ml相当于原饮片（）。", o: ["0.5g","1g","2g","5g"], a: 1 },
+  { q: "除另有规定外，糖浆剂中含蔗糖量应不低于（）。", o: ["45%(g/ml)","60%(g/ml)","85%(g/ml)","20%(g/ml)"], a: 0 },
+  { q: "煎膏剂收膏时以“挂旗”为度，其含义是（）。", o: ["浓缩液滴下时呈旗状挂于棒上而不立即断落","浓缩液出现焦味","浓缩液颜色明显变深","浓缩液体积减半"], a: 0 },
+  { q: "表面活性剂HLB值在15~18时，其主要用途是（）。", o: ["作增溶剂","作润湿剂","作W/O型乳化剂","作消泡剂"], a: 0 },
+  { q: "混悬剂中能增加分散介质黏度、延缓微粒沉降的附加剂是（）。", o: ["润湿剂","助悬剂","絮凝剂","抗氧剂"], a: 1 },
+  { q: "表面活性剂作增溶剂时，其用量一般应（）。", o: ["越大越好","达到临界胶束浓度以上","越小越好","与药物等量"], a: 1 },
+  { q: "制备O/W型乳剂时，下列可用作乳化剂的是（）。", o: ["硬脂酸镁","阿拉伯胶","氢氧化钙","蜂蜡"], a: 1 },
+  { q: "热原的主要致热成分是（）。", o: ["蛋白质","脂多糖","核酸","胆固醇"], a: 1 },
+  { q: "中药注射剂中最常用的等渗调节剂是（）。", o: ["氯化钠","甘油","甘露醇","山梨醇"], a: 0 },
+  { q: "下列注射剂中，不得添加抑菌剂的是（）。", o: ["肌内注射剂","皮下注射剂","静脉注射剂","穴位注射剂"], a: 2 },
+  { q: "去除注射剂中热原最常用的方法是（）。", o: ["活性炭吸附法","加热法","紫外线照射法","加入抑菌剂"], a: 0 },
+  { q: "《中国药典》规定，注射用水系由纯化水经（）制得。", o: ["蒸馏法","离子交换法","反渗透法","超滤法"], a: 0 },
+  { q: "除另有规定外，散剂的水分不得过（）。", o: ["5.0%","9.0%","12.0%","15.0%"], a: 1 },
+  { q: "含毒性药物的散剂，其分剂量应采用（）。", o: ["目测法","逐包称量法","容量法","估分法"], a: 1 },
+  { q: "湿法制粒中制软材的判断标准是（）。", o: ["握之成团、轻压即散","手握成团、久握不散","松散不成团","呈糊状"], a: 0 },
+  { q: "除另有规定外，颗粒剂的水分不得过（）。", o: ["5.0%","6.0%","8.0%","9.0%"], a: 2 },
+  { q: "蜜丸中药粉与炼蜜的用量比例主要取决于（）。", o: ["炼蜜的含水量","药粉的黏性与粗细程度以及季节","合坨时的温度","单丸重量的规格"], a: 1 },
+  { q: "水丸制备时最常用的润湿剂是（）。", o: ["蜂蜜","水（或酒、醋、药汁）","蜂蜡","糖浆"], a: 1 },
+  { q: "滴丸制备时，所选冷凝液应（）。", o: ["与基质不相混溶","与基质互溶","与药物发生反应","加热至沸腾"], a: 0 },
+  { q: "下列片剂辅料中，主要起崩解作用的是（）。", o: ["淀粉浆","羧甲基淀粉钠","硬脂酸镁","乳糖"], a: 1 },
+  { q: "压片时出现“松片”，最常见的原因是（）。", o: ["压力不足、颗粒含水量不当","润滑剂用量过多","崩解剂用量过多","包衣层过厚"], a: 0 },
+  { q: "下列可用作肠溶衣材料的是（）。", o: ["羟丙甲纤维素","丙烯酸树脂Ⅱ号、Ⅲ号","糖浆","明胶"], a: 1 },
+  { q: "片剂重量差异检查中，平均片重在0.30g以下者的限度为（）。", o: ["±5%","±7.5%","±10%","±15%"], a: 1 },
+  { q: "空胶囊的主要囊材是（）。", o: ["明胶","甲基纤维素","海藻酸钠","聚维酮"], a: 0 },
+  { q: "下列药物中，一般不宜制成胶囊剂的是（）。", o: ["水不溶性药物","易溶性和刺激性强的药物","油类","药物粉末"], a: 1 },
+  { q: "胶剂制备中加入冰糖的主要作用是（）。", o: ["矫味，并增加胶剂的透明度与硬度","增加胶剂的黏度","防止胶剂腐败","降低胶剂的熔点"], a: 0 },
+  { q: "置换价是指（）。", o: ["药物的重量与其同体积基质重量之比","基质重量与药物重量之比","栓剂重量与栓剂体积之比","药物重量与栓剂重量之比"], a: 0 },
+  { q: "有关水溶性基质（如聚乙二醇类）栓剂的叙述，正确的是（）。", o: ["在体温下熔化为液体而释药","在腔道内溶解于体液中而释药","须加入蜂蜡以调节其熔点","其融变时限不作规定"], a: 1 },
+  { q: "可可豆脂作为栓剂基质，其熔点约为（）。", o: ["15~20℃","30~38℃","50~60℃","70~80℃"], a: 1 },
+  { q: "黑膏药制备中“去火毒”的主要目的是（）。", o: ["除去未反应的铅丹","除去丙烯醛等低分子刺激性产物","降低膏药的软化点","增加膏药的黏附力"], a: 1 },
+  { q: "凡士林在软膏剂中属于（）。", o: ["油脂性基质","乳剂型基质","水溶性基质","凝胶基质"], a: 0 },
+  { q: "黑膏药的基质主要由（）组成。", o: ["植物油与铅丹（红丹）","凡士林与石蜡","聚乙二醇","羊毛脂与蜂蜡"], a: 0 },
+  { q: "气雾剂中抛射剂的主要作用是（）。", o: ["提供动力，使药物喷出并分散成微细雾滴","增加制剂黏度","防止制剂腐败","调节制剂pH"], a: 0 },
+  { q: "气雾剂对耐压容器与阀门系统的基本要求是（）。", o: ["耐压、密封并与内容物相容","透明、美观","可降解、轻便","可反复开启"], a: 0 },
+  { q: "缓释制剂的释药特点是（）。", o: ["缓慢、非恒速（多呈一级）释放","恒速（零级）释放","迅速释药","脉冲式释药"], a: 0 },
+  { q: "渗透泵片属于（）。", o: ["骨架型缓释制剂","膜控型缓释制剂","渗透压驱动的控释制剂","靶向制剂"], a: 2 },
+  { q: "能将药物选择性地输送至特定器官、组织或细胞的给药系统称为（）。", o: ["缓释给药系统","靶向给药系统","包合系统","固体分散系统"], a: 1 },
+  { q: "膜剂最常用的成膜材料是（）。", o: ["聚乙烯醇（PVA）","明胶","淀粉","蜂蜡"], a: 0 },
+  { q: "中药制剂稳定性考察中，能在较短时间内预测制剂有效期的方法是（）。", o: ["留样观察法","加速试验法","长期试验法","影响因素试验"], a: 1 },
+  { q: "中药制剂长期试验的通常条件是（）。", o: ["25℃±2℃、RH 60%±5%，12个月","40℃、RH 75%，6个月","60℃、3天","-20℃、12个月"], a: 0 },
+  { q: "口服药物吸收的主要部位是（）。", o: ["胃","小肠","大肠","食管"], a: 1 }
+];
+
+// ===== 填空题 15 题（根据文档拆成可直接作答的空） =====
+const FILL = [
+  { q: "中药剂型按分散系统可分为真溶液型、胶体溶液型、乳浊液型、混悬液型、____和____。", a: ["气体分散型","固体分散型"] },
+  { q: "热压灭菌法常用条件为____℃、____分钟。", a: ["121","15~20（或20）"] },
+  { q: "干热灭菌法常用条件为____℃、2小时。", a: ["160~170"] },
+  { q: "中药处方调配的一般程序为审方、计价、调配、____和____。", a: ["复核","发药"] },
+  { q: "《中国药典》规定药筛分为九号，一号筛的筛孔内径为____mm，九号筛的筛孔内径为____mm。", a: ["2.0","0.075"] },
+  { q: "影响浸提效果的主要因素有药材粒度、浸提溶剂、浸提温度、浸提时间与____。", a: ["浓度差（或浸提压力）"] },
+  { q: "常用的浸提方法有煎煮法、浸渍法、____和____。", a: ["渗漉法","回流法"] },
+  { q: "包合技术中最常用的包合材料是____。", a: ["β-环糊精（β-CD）"] },
+  { q: "固体分散体的载体可分为水溶性载体、难溶性载体和____三类。", a: ["肠溶性载体"] },
+  { q: "除另有规定外，流浸膏剂每1ml相当于原饮片____g；浸膏剂每1g相当于原饮片____g。", a: ["1","2~5"] },
+  { q: "表面活性剂的HLB值越大，其亲水性越____；HLB值8～18的表面活性剂多用作____型乳化剂。", a: ["强","O/W"] },
+  { q: "注射剂的渗透压应与血浆渗透压相等，常用的等渗调节剂为氯化钠和____；静脉注射剂不得加入____。", a: ["葡萄糖","抑菌剂"] },
+  { q: "蜜丸中药粉与炼蜜的比例一般为____。", a: ["1:1~1:1.5"] },
+  { q: "片剂的辅料按作用可分为稀释剂与吸收剂、润湿剂与黏合剂、____和____四大类。", a: ["崩解剂","润滑剂"] },
+  { q: "置换价是指药物的重量与同体积基质的重量之比；油脂性基质栓的融变时限为____分钟。", a: ["30"] }
+];
+
+const LETTERS = ["A","B","C","D"];
+let mode = "choice";
+let currentSet = [];
+let answered = 0, correct = 0, wrongIndices = [];
+const quizEl = document.getElementById("quiz");
+const resultEl = document.getElementById("result");
+const totalEl = document.getElementById("total");
+
+function shuffle(arr) {
+  const a = arr.slice();
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+function getPool() { return mode === "choice" ? CHOICE : FILL; }
+
+function startQuiz(indices, shuffleOrder) {
+  currentSet = shuffleOrder ? shuffle(indices) : indices.slice();
+  answered = 0; correct = 0; wrongIndices = [];
+  resultEl.classList.add("hidden");
+  quizEl.classList.remove("hidden");
+  render();
+}
+
+function render() {
+  quizEl.innerHTML = "";
+  totalEl.textContent = currentSet.length;
+  const pool = getPool();
+  currentSet.forEach((qi, pos) => {
+    const q = pool[qi];
+    const card = document.createElement("div");
+    card.className = "card";
+    card.dataset.qi = qi;
+    const title = document.createElement("div");
+    title.className = "qtext";
+    title.innerHTML = `<span class="qnum">${pos + 1}.</span>${q.q}`;
+    card.appendChild(title);
+
+    if (mode === "choice") {
+      q.o.forEach((opt, oi) => {
+        const btn = document.createElement("button");
+        btn.className = "opt";
+        btn.textContent = `${LETTERS[oi]}. ${opt}`;
+        btn.addEventListener("click", () => choose(card, qi, oi));
+        card.appendChild(btn);
+      });
+    } else {
+      const row = document.createElement("div");
+      row.className = "fill-row";
+      const input = document.createElement("input");
+      input.className = "fill-input";
+      input.placeholder = `输入答案（共${q.a.length}空，按顺序用逗号隔开）`;
+      const btn = document.createElement("button");
+      btn.className = "fill-btn";
+      btn.textContent = "提交";
+      const answerEl = document.createElement("div");
+      answerEl.className = "fill-answer";
+      btn.addEventListener("click", () => submitFill(card, qi, input.value, answerEl, btn, input));
+      input.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") submitFill(card, qi, input.value, answerEl, btn, input);
+      });
+      row.appendChild(input);
+      row.appendChild(btn);
+      card.appendChild(row);
+      card.appendChild(answerEl);
+    }
+    quizEl.appendChild(card);
+  });
+}
+
+function choose(card, qi, oi) {
+  if (card.dataset.done) return;
+  card.dataset.done = "1";
+  const q = CHOICE[qi];
+  const buttons = card.querySelectorAll(".opt");
+  buttons.forEach((b, i) => {
+    b.classList.add("disabled");
+    if (i === q.a) b.classList.add("correct");
+    if (i === oi && oi !== q.a) b.classList.add("wrong");
+  });
+  answered++;
+  if (oi === q.a) correct++; else wrongIndices.push(qi);
+  if (answered === currentSet.length) showResult();
+}
+
+function norm(s) {
+  return (s || "").toString().replace(/\s+/g,"").replace(/[，,、;；。.\(\)（）]/g,"").toLowerCase();
+}
+
+function submitFill(card, qi, inputVal, answerEl, btn, input) {
+  if (card.dataset.done) return;
+  card.dataset.done = "1";
+  const q = FILL[qi];
+  const userParts = inputVal.split(/[，,、;；\s]+/).filter(Boolean);
+  const userNorm = userParts.map(norm);
+  let ok = true;
+  for (let i = 0; i < q.a.length; i++) {
+    const expectNorm = norm(q.a[i]);
+    const hit = userNorm.some(u => u === expectNorm || u.includes(expectNorm) || expectNorm.includes(u));
+    if (!hit) { ok = false; break; }
+  }
+  answerEl.textContent = ok ? `✔ 正确！参考答案：${q.a.join("、")}` : `✘ 参考答案：${q.a.join("、")}`;
+  answerEl.classList.toggle("wrong", !ok);
+  input.disabled = true; btn.disabled = true; btn.style.opacity = "0.5";
+  answered++;
+  if (ok) correct++; else wrongIndices.push(qi);
+  if (answered === currentSet.length) showResult();
+}
+
+function showResult() {
+  const total = currentSet.length;
+  const rate = total ? Math.round(correct / total * 100) : 0;
+  document.getElementById("scoreText").textContent = rate + "%";
+  document.getElementById("detailText").textContent = `答对 ${correct} / ${total} 题，错 ${total - correct} 题`;
+  resultEl.classList.remove("hidden");
+}
+
+function switchMode(newMode) {
+  mode = newMode;
+  document.getElementById("tabChoice").classList.toggle("active", mode === "choice");
+  document.getElementById("tabFill").classList.toggle("active", mode === "fill");
+  startQuiz(getPool().map((_, i) => i), true);
+}
+
+document.getElementById("tabChoice").addEventListener("click", () => switchMode("choice"));
+document.getElementById("tabFill").addEventListener("click", () => switchMode("fill"));
+document.getElementById("startBtn").addEventListener("click", () => startQuiz(getPool().map((_, i) => i), true));
+document.getElementById("restartBtn").addEventListener("click", () => startQuiz(getPool().map((_, i) => i), false));
+document.getElementById("againBtn").addEventListener("click", () => startQuiz(getPool().map((_, i) => i), true));
+document.getElementById("wrongBtn").addEventListener("click", () => {
+  if (!wrongIndices.length) { alert("没有错题"); return; }
+  startQuiz(wrongIndices, true);
+});
+
+switchMode("choice");
+</script>
+</body>
+</html>
