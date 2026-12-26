@@ -22,7 +22,9 @@
   .card { background:#fff; border-radius:12px; padding:16px; box-shadow:0 1px 4px rgba(0,0,0,.06); margin-bottom:12px; }
   .qnum { color:#3b82f6; font-weight:600; margin-right:6px; }
   .qtext { font-size:15px; line-height:1.7; margin-bottom:12px; }
-  .opt { display:block; width:100%; text-align:left; padding:10px 12px; margin-bottom:8px; border:1px solid #e5e7eb; border-radius:8px; background:#fff; color:#222; font-size:14px; cursor:pointer; }
+  .opt { display:inline-flex; align-items:center; width:calc(50% - 5px); text-align:left; padding:10px 10px; margin:0 5px 8px 0; border:1px solid #e5e7eb; border-radius:8px; background:#fff; color:#222; font-size:14px; cursor:pointer; vertical-align:top; }
+  .opt:nth-of-type(2n) { margin-right:0; }
+  .opt:hover { border-color:#93c5fd; background:#f0f7ff; }
   .opt:hover { border-color:#93c5fd; background:#f0f7ff; }
   .opt.selected { border-color:#3b82f6; background:#eff6ff; }
   .opt.correct { border-color:#22c55e; background:#ecfdf5; }
