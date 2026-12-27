@@ -1,0 +1,454 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>题库上传 · 自动生成刷题</title>
+<script src="https://cdn.jsdelivr.net/npm/mammoth@1.6.0/mammoth.browser.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js"></script>
+<script>
+  if (window.pdfjsLib) {
+    pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js";
+  }
+</script>
+<style>
+  * { box-sizing: border-box; }
+  body { font-family: -apple-system,"PingFang SC","Microsoft YaHei",sans-serif; background:#f5f7fa; margin:0; padding:16px; color:#222; }
+  .wrap { max-width:760px; margin:0 auto; }
+  h1 { font-size:20px; text-align:center; margin:8px 0 4px; }
+  .sub { text-align:center; color:#888; font-size:13px; margin-bottom:18px; }
+  .drop {
+    background:#fff; border:2px dashed #93c5fd; border-radius:14px;
+    padding:32px 16px; text-align:center; color:#475569; margin-bottom:16px;
+    cursor:pointer; display:block;
+  }
+  .drop:hover { background:#f0f7ff; }
+  .drop input { display:none; }
+  .drop .big { font-size:16px; font-weight:600; color:#3b82f6; margin-bottom:6px; }
+  .btn { padding:10px 18px; border:none; border-radius:8px; background:#3b82f6; color:#fff; font-size:14px; cursor:pointer; }
+  .btn:hover { background:#2563eb; }
+  .btn.ghost { background:#e5e7eb; color:#333; }
+  .btn.ghost:hover { background:#d1d5db; }
+  .tabs { display:flex; gap:8px; justify-content:center; margin:12px 0 6px; flex-wrap:wrap; }
+  .tab { padding:8px 18px; border-radius:20px; border:1px solid #cbd5e1; background:#fff; color:#334155; font-size:14px; cursor:pointer; }
+  .tab.active { background:#3b82f6; color:#fff; border-color:#3b82f6; }
+  .bar { display:flex; gap:8px; flex-wrap:wrap; justify-content:center; margin-bottom:14px; }
+  .card { background:#fff; border-radius:12px; padding:16px; box-shadow:0 1px 4px rgba(0,0,0,.06); margin-bottom:12px; }
+  .qnum { color:#3b82f6; font-weight:600; margin-right:6px; }
+  .qtext { font-size:15px; line-height:1.7; margin-bottom:12px; }
+  .opt { display:block; width:100%; text-align:left; padding:10px 12px; margin-bottom:8px; border:1px solid #e5e7eb; border-radius:8px; background:#fff; color:#222; font-size:14px; cursor:pointer; }
+  .opt:hover { border-color:#93c5fd; background:#f0f7ff; }
+  .opt.selected { border-color:#3b82f6; background:#eff6ff; }
+  .opt.correct { border-color:#22c55e; background:#ecfdf5; }
+  .opt.wrong { border-color:#ef4444; background:#fef2f2; }
+  .opt.disabled { cursor:default; }
+  .fill-row { display:flex; gap:8px; align-items:center; margin-bottom:8px; }
+  .fill-input { flex:1; padding:10px 12px; border:1px solid #cbd5e1; border-radius:8px; font-size:14px; }
+  .fill-btn { padding:10px 16px; border:none; border-radius:8px; background:#3b82f6; color:#fff; font-size:14px; cursor:pointer; }
+  .fill-answer { margin-top:6px; font-size:14px; color:#16a34a; font-weight:600; }
+  .fill-answer.wrong { color:#dc2626; }
+  .submit-row { text-align:center; margin:16px 0; }
+  .result { background:#fff; border-radius:12px; padding:20px; text-align:center; box-shadow:0 1px 4px rgba(0,0,0,.06); }
+  .score { font-size:36px; font-weight:700; color:#3b82f6; }
+  .detail { color:#666; font-size:14px; margin-top:8px; }
+  .hidden { display:none; }
+  .msg { text-align:center; color:#dc2626; font-size:14px; margin:10px 0; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>题库上传 · 自动生成刷题</h1>
+  <div class="sub">支持 .docx / .pdf / .txt，解析后可直接刷题</div>
+
+  <!-- 上传区 -->
+  <div id="uploadView">
+    <label class="drop" for="fileInput">
+      <div class="big">点击选择 Word、PDF 或 TXT 题库文件</div>
+      <div>支持 .docx / .pdf（文字版）/ .txt（本地解析，不上传服务器）</div>
+      <input type="file" id="fileInput" accept=".docx,.pdf,.txt">
+    </label>
+    <div id="uploadMsg" class="msg hidden"></div>
+    <div style="text-align:center;">
+      <button class="btn ghost" id="clearBtn">清空本地缓存题库</button>
+    </div>
+  </div>
+
+  <!-- 刷题区 -->
+  <div id="quizView" class="hidden">
+    <div class="tabs">
+      <button class="tab active" id="tabSingle">单项选择题</button>
+      <button class="tab" id="tabMulti">多项选择题</button>
+      <button class="tab" id="tabFill">填空题</button>
+      <button class="tab" id="tabBack">重新上传</button>
+    </div>
+    <div class="sub">共 <span id="total">0</span> 题 · 自动判分 · 自动算正确率</div>
+    <div class="bar">
+      <button class="btn" id="startBtn">开始 / 随机重做</button>
+      <button class="btn ghost" id="restartBtn">按原顺序重做</button>
+    </div>
+    <div id="quiz"></div>
+    <div id="submitArea" class="submit-row hidden">
+      <button class="btn" id="submitAllBtn">提交本页全部答案</button>
+    </div>
+    <div id="result" class="result hidden">
+      <div class="score" id="scoreText">0%</div>
+      <div class="detail" id="detailText"></div>
+      <div class="bar" style="margin-top:16px;">
+        <button class="btn" id="againBtn">再来一次（随机）</button>
+        <button class="btn ghost" id="wrongBtn">只刷错题</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const STORAGE_KEY = "auto_quiz_bank_v1";
+let bank = { single: [], multi: [], fill: [] };
+let mode = "single";
+let currentSet = [];
+let answered = 0, correct = 0, wrongIndices = [];
+let multiSelected = {};
+
+const uploadView = document.getElementById("uploadView");
+const quizView = document.getElementById("quizView");
+const fileInput = document.getElementById("fileInput");
+const uploadMsg = document.getElementById("uploadMsg");
+
+const quizEl = document.getElementById("quiz");
+const resultEl = document.getElementById("result");
+const submitArea = document.getElementById("submitArea");
+const totalEl = document.getElementById("total");
+
+function shuffle(arr) { const a = arr.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+function getPool() { return bank[mode]; }
+
+function showMsg(text) {
+  uploadMsg.textContent = text;
+  uploadMsg.classList.remove("hidden");
+}
+function hideMsg() { uploadMsg.classList.add("hidden"); }
+
+// 解析纯文本
+function parseText(text) {
+  const lines = text.replace(/\r/g, "").split("\n").map(l => l.trim()).filter(Boolean);
+  const single = [], multi = [], fill = [];
+
+  const blocks = [];
+  let cur = [];
+  const qStart = /^(\d+)[.、．\s]/;
+  lines.forEach(line => {
+    if (qStart.test(line)) {
+      if (cur.length) blocks.push(cur);
+      cur = [line];
+    } else {
+      cur.push(line);
+    }
+  });
+  if (cur.length) blocks.push(cur);
+
+  blocks.forEach(block => {
+    const first = block[0];
+    const joined = block.join(" ");
+    let isMulti = /多选/.test(first) || /\(多选\)/.test(first) || /（多选）/.test(first);
+    let isFill = /填空|____/.test(joined) && !/[A-E][.、．\s]/.test(joined);
+
+    const title = first.replace(/^\d+[.、．\s]*/, "")
+      .replace(/\((单选|多选)题?\)/g, "")
+      .replace(/（(单选|多选)题?）/g, "")
+      .trim();
+
+    const opts = [];
+    const optRe = /^([A-E])[.、．\s]+(.+)$/;
+    let answerLine = "";
+
+    block.slice(1).forEach(line => {
+      const m = line.match(optRe);
+      if (m) opts.push({ letter: m[1], text: m[2].trim() });
+      if (/^(答案|正确答案)[:：]/.test(line)) answerLine = line;
+    });
+
+    if (isFill || opts.length === 0) {
+      const parts = title.split(/_{2,}|（\s*）|\(\s*\)/).map(s => s.trim()).filter(Boolean);
+      const ansMatch = answerLine.match(/^(?:答案|正确答案)[:：]\s*(.+)$/);
+      const answers = ansMatch ? ansMatch[1].split(/[、,，;；\s]+/).filter(Boolean) : [];
+      if (parts.length > 1 && answers.length) fill.push({ q: title, a: answers });
+      return;
+    }
+
+    const ansMatch = answerLine.match(/^(?:答案|正确答案)[:：]\s*([A-E]+)/);
+    if (!ansMatch) return;
+    const ansLetters = ansMatch[1].split("").map(l => l.charCodeAt(0) - 65);
+    const options = opts.map(o => o.text);
+
+    if (ansLetters.length > 1 || isMulti) {
+      multi.push({ q: title, o: options, a: ansLetters });
+    } else {
+      single.push({ q: title, o: options, a: ansLetters[0] });
+    }
+  });
+
+  return { single, multi, fill };
+}
+
+function finishParse(result) {
+  bank = result;
+  const total = bank.single.length + bank.multi.length + bank.fill.length;
+  if (total === 0) {
+    showMsg("没有识别出题目，请检查文档格式（题号、选项、答案是否分行）");
+    return;
+  }
+  hideMsg();
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(bank)); } catch(e) {}
+  uploadView.classList.add("hidden");
+  quizView.classList.remove("hidden");
+  switchMode(bank.single.length ? "single" : (bank.multi.length ? "multi" : "fill"));
+}
+
+// 读取 TXT
+function handleTxt(file) {
+  const reader = new FileReader();
+  reader.onload = e => finishParse(parseText(e.target.result));
+  reader.readAsText(file, "UTF-8");
+}
+
+// 读取 DOCX
+function handleDocx(file) {
+  const reader = new FileReader();
+  reader.onload = e => {
+    if (!window.mammoth) { showMsg("docx 解析库加载失败，请换用 .txt 或检查网络"); return; }
+    mammoth.extractRawText({ arrayBuffer: e.target.result })
+      .then(res => finishParse(parseText(res.value)))
+      .catch(err => showMsg("解析 Word 失败：" + err.message));
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+// 读取 PDF
+function handlePdf(file) {
+  if (!window.pdfjsLib) { showMsg("pdf 解析库加载失败，请检查网络"); return; }
+  const reader = new FileReader();
+  reader.onload = async e => {
+    try {
+      const typedArray = new Uint8Array(e.target.result);
+      const pdf = await pdfjsLib.getDocument({ data: typedArray }).promise;
+      let fullText = "";
+      for (let i = 1; i <= pdf.numPages; i++) {
+        const page = await pdf.getPage(i);
+        const content = await page.getTextContent();
+        const pageText = content.items.map(item => item.str).join(" ");
+        fullText += pageText + "\n";
+      }
+      finishParse(parseText(fullText));
+    } catch (err) {
+      showMsg("解析 PDF 失败：" + err.message);
+    }
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+fileInput.addEventListener("change", e => {
+  const file = e.target.files[0];
+  if (!file) return;
+  hideMsg();
+  const lower = file.name.toLowerCase();
+  if (lower.endsWith(".docx")) handleDocx(file);
+  else if (lower.endsWith(".pdf")) handlePdf(file);
+  else handleTxt(file);
+});
+
+document.getElementById("clearBtn").addEventListener("click", () => {
+  localStorage.removeItem(STORAGE_KEY);
+  showMsg("本地缓存已清空");
+});
+
+// ===== 刷题逻辑 =====
+function startQuiz(indices, shuffleOrder) {
+  currentSet = shuffleOrder ? shuffle(indices) : indices.slice();
+  answered = 0; correct = 0; wrongIndices = [];
+  multiSelected = {};
+  resultEl.classList.add("hidden");
+  quizEl.classList.remove("hidden");
+  submitArea.classList.add("hidden");
+  render();
+}
+
+function render() {
+  quizEl.innerHTML = "";
+  totalEl.textContent = currentSet.length;
+  const pool = getPool();
+  currentSet.forEach((qi, pos) => {
+    const q = pool[qi];
+    const card = document.createElement("div");
+    card.className = "card";
+    card.dataset.qi = qi;
+    const title = document.createElement("div");
+    title.className = "qtext";
+    title.innerHTML = `<span class="qnum">${pos + 1}.</span>${q.q}`;
+    card.appendChild(title);
+
+    if (mode === "single") {
+      q.o.forEach((opt, oi) => {
+        const btn = document.createElement("button");
+        btn.className = "opt";
+        btn.textContent = `${String.fromCharCode(65+oi)}. ${opt}`;
+        btn.addEventListener("click", () => chooseSingle(card, qi, oi));
+        card.appendChild(btn);
+      });
+    } else if (mode === "multi") {
+      multiSelected[qi] = multiSelected[qi] || [];
+      q.o.forEach((opt, oi) => {
+        const btn = document.createElement("button");
+        btn.className = "opt";
+        btn.dataset.oi = oi;
+        btn.textContent = `${String.fromCharCode(65+oi)}. ${opt}`;
+        btn.addEventListener("click", () => toggleMulti(card, qi, oi, btn));
+        card.appendChild(btn);
+      });
+    } else {
+      const row = document.createElement("div");
+      row.className = "fill-row";
+      const input = document.createElement("input");
+      input.className = "fill-input";
+      input.placeholder = `输入答案（共${q.a.length}空，按顺序用逗号隔开）`;
+      const btn = document.createElement("button");
+      btn.className = "fill-btn";
+      btn.textContent = "提交";
+      const answerEl = document.createElement("div");
+      answerEl.className = "fill-answer";
+      btn.addEventListener("click", () => submitFill(card, qi, input.value, answerEl, btn, input));
+      input.addEventListener("keydown", e => { if (e.key === "Enter") submitFill(card, qi, input.value, answerEl, btn, input); });
+      row.appendChild(input); row.appendChild(btn);
+      card.appendChild(row); card.appendChild(answerEl);
+    }
+    quizEl.appendChild(card);
+  });
+  if (mode === "multi") submitArea.classList.remove("hidden");
+}
+
+function chooseSingle(card, qi, oi) {
+  if (card.dataset.done) return;
+  card.dataset.done = "1";
+  const q = bank.single[qi];
+  const buttons = card.querySelectorAll(".opt");
+  buttons.forEach((b, i) => {
+    b.classList.add("disabled");
+    if (i === q.a) b.classList.add("correct");
+    if (i === oi && oi !== q.a) b.classList.add("wrong");
+  });
+  answered++;
+  if (oi === q.a) correct++; else wrongIndices.push(qi);
+  if (answered === currentSet.length) showResult();
+}
+
+function toggleMulti(card, qi, oi, btn) {
+  if (card.dataset.done) return;
+  const arr = multiSelected[qi] || [];
+  const idx = arr.indexOf(oi);
+  if (idx >= 0) arr.splice(idx, 1); else arr.push(oi);
+  multiSelected[qi] = arr;
+  btn.classList.toggle("selected", arr.includes(oi));
+}
+
+function submitMultiAll() {
+  if (submitArea.dataset.done) return;
+  submitArea.dataset.done = "1";
+  answered = 0; correct = 0; wrongIndices = [];
+  currentSet.forEach(qi => {
+    const q = bank.multi[qi];
+    const card = quizEl.querySelector(`.card[data-qi="${qi}"]`);
+    const selected = (multiSelected[qi] || []).slice().sort((a,b)=>a-b);
+    const expect = q.a.slice().sort((a,b)=>a-b);
+    const ok = selected.length === expect.length && selected.every((v,i) => v === expect[i]);
+    const buttons = card.querySelectorAll(".opt");
+    buttons.forEach((b, i) => {
+      b.classList.add("disabled");
+      if (expect.includes(i)) b.classList.add("correct");
+      if (selected.includes(i) && !expect.includes(i)) b.classList.add("wrong");
+    });
+    card.dataset.done = "1";
+    answered++;
+    if (ok) correct++; else wrongIndices.push(qi);
+  });
+  showResult();
+}
+
+function norm(s) { return (s || "").toString().replace(/\s+/g,"").replace(/[，,、;；。.\(\)（）]/g,"").toLowerCase(); }
+
+function submitFill(card, qi, inputVal, answerEl, btn, input) {
+  if (card.dataset.done) return;
+  card.dataset.done = "1";
+  const q = bank.fill[qi];
+  const userParts = inputVal.split(/[，,、;；\s]+/).filter(Boolean);
+  const userNorm = userParts.map(norm);
+  let ok = true;
+  for (let i = 0; i < q.a.length; i++) {
+    const expectNorm = norm(q.a[i]);
+    const hit = userNorm.some(u => u === expectNorm || u.includes(expectNorm) || expectNorm.includes(u));
+    if (!hit) { ok = false; break; }
+  }
+  answerEl.textContent = ok ? `✔ 正确！参考答案：${q.a.join("、")}` : `✘ 参考答案：${q.a.join("、")}`;
+  answerEl.classList.toggle("wrong", !ok);
+  input.disabled = true; btn.disabled = true; btn.style.opacity = "0.5";
+  answered++;
+  if (ok) correct++; else wrongIndices.push(qi);
+  if (answered === currentSet.length) showResult();
+}
+
+function showResult() {
+  const total = currentSet.length;
+  const rate = total ? Math.round(correct / total * 100) : 0;
+  document.getElementById("scoreText").textContent = rate + "%";
+  document.getElementById("detailText").textContent = `答对 ${correct} / ${total} 题，错 ${total - correct} 题`;
+  resultEl.classList.remove("hidden");
+}
+
+function switchMode(newMode) {
+  mode = newMode;
+  document.getElementById("tabSingle").classList.toggle("active", mode === "single");
+  document.getElementById("tabMulti").classList.toggle("active", mode === "multi");
+  document.getElementById("tabFill").classList.toggle("active", mode === "fill");
+  submitArea.dataset.done = "";
+  submitArea.classList.add("hidden");
+  if (!bank[mode].length) {
+    quizEl.innerHTML = `<div class="card">这个题型目前 0 题（可能文档里没识别到，或格式不支持自动解析）</div>`;
+    totalEl.textContent = 0;
+    resultEl.classList.add("hidden");
+    return;
+  }
+  startQuiz(bank[mode].map((_, i) => i), true);
+}
+
+document.getElementById("tabSingle").addEventListener("click", () => switchMode("single"));
+document.getElementById("tabMulti").addEventListener("click", () => switchMode("multi"));
+document.getElementById("tabFill").addEventListener("click", () => switchMode("fill"));
+document.getElementById("tabBack").addEventListener("click", () => {
+  quizView.classList.add("hidden");
+  uploadView.classList.remove("hidden");
+});
+document.getElementById("startBtn").addEventListener("click", () => startQuiz(getPool().map((_, i) => i), true));
+document.getElementById("restartBtn").addEventListener("click", () => startQuiz(getPool().map((_, i) => i), false));
+document.getElementById("submitAllBtn").addEventListener("click", submitMultiAll);
+document.getElementById("againBtn").addEventListener("click", () => startQuiz(getPool().map((_, i) => i), true));
+document.getElementById("wrongBtn").addEventListener("click", () => {
+  if (!wrongIndices.length) { alert("没有错题"); return; }
+  startQuiz(wrongIndices, true);
+});
+
+// 页面加载：检查本地是否有上次题库
+(function init() {
+  try {
+    const saved = localStorage.getItem(STORAGE_KEY);
+    if (saved) {
+      const obj = JSON.parse(saved);
+      if (obj && (obj.single?.length || obj.multi?.length || obj.fill?.length)) {
+        bank = obj;
+        uploadView.classList.add("hidden");
+        quizView.classList.remove("hidden");
+        switchMode(bank.single.length ? "single" : (bank.multi.length ? "multi" : "fill"));
+      }
+    }
+  } catch(e) {}
+})();
+</script>
+</body>
+</html>
