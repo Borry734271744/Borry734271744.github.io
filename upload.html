@@ -17,21 +17,16 @@
   .wrap { max-width:760px; margin:0 auto; }
   h1 { font-size:20px; text-align:center; margin:8px 0 4px; }
   .sub { text-align:center; color:#888; font-size:13px; margin-bottom:18px; }
-  .drop {
-    background:#fff; border:2px dashed #93c5fd; border-radius:14px;
-    padding:32px 16px; text-align:center; color:#475569; margin-bottom:16px;
-    cursor:pointer; display:block;
-  }
+  .drop { background:#fff; border:2px dashed #93c5fd; border-radius:14px; padding:32px 16px; text-align:center; color:#475569; margin-bottom:16px; cursor:pointer; display:block; }
   .drop:hover { background:#f0f7ff; }
   .drop input { display:none; }
   .drop .big { font-size:16px; font-weight:600; color:#3b82f6; margin-bottom:6px; }
   .btn { padding:10px 18px; border:none; border-radius:8px; background:#3b82f6; color:#fff; font-size:14px; cursor:pointer; }
   .btn:hover { background:#2563eb; }
   .btn.ghost { background:#e5e7eb; color:#333; }
-  .btn.ghost:hover { background:#d1d5db; }
-  .tabs { display:flex; gap:8px; justify-content:center; margin:12px 0 6px; flex-wrap:wrap; }
   .tab { padding:8px 18px; border-radius:20px; border:1px solid #cbd5e1; background:#fff; color:#334155; font-size:14px; cursor:pointer; }
   .tab.active { background:#3b82f6; color:#fff; border-color:#3b82f6; }
+  .tabs { display:flex; gap:8px; justify-content:center; margin:12px 0 6px; flex-wrap:wrap; }
   .bar { display:flex; gap:8px; flex-wrap:wrap; justify-content:center; margin-bottom:14px; }
   .card { background:#fff; border-radius:12px; padding:16px; box-shadow:0 1px 4px rgba(0,0,0,.06); margin-bottom:12px; }
   .qnum { color:#3b82f6; font-weight:600; margin-right:6px; }
@@ -53,6 +48,7 @@
   .detail { color:#666; font-size:14px; margin-top:8px; }
   .hidden { display:none; }
   .msg { text-align:center; color:#dc2626; font-size:14px; margin:10px 0; }
+  .tip { text-align:center; color:#16a34a; font-size:14px; margin:10px 0; }
 </style>
 </head>
 <body>
@@ -60,20 +56,19 @@
   <h1>题库上传 · 自动生成刷题</h1>
   <div class="sub">支持 .docx / .pdf / .txt，解析后可直接刷题</div>
 
-  <!-- 上传区 -->
   <div id="uploadView">
     <label class="drop" for="fileInput">
       <div class="big">点击选择 Word、PDF 或 TXT 题库文件</div>
-      <div>支持 .docx / .pdf（文字版）/ .txt（本地解析，不上传服务器）</div>
+      <div>支持 .docx / .pdf（文字版）/ .txt</div>
       <input type="file" id="fileInput" accept=".docx,.pdf,.txt">
     </label>
     <div id="uploadMsg" class="msg hidden"></div>
+    <div id="uploadTip" class="tip hidden"></div>
     <div style="text-align:center;">
       <button class="btn ghost" id="clearBtn">清空本地缓存题库</button>
     </div>
   </div>
 
-  <!-- 刷题区 -->
   <div id="quizView" class="hidden">
     <div class="tabs">
       <button class="tab active" id="tabSingle">单项选择题</button>
@@ -102,7 +97,7 @@
 </div>
 
 <script>
-const STORAGE_KEY = "auto_quiz_bank_v1";
+const STORAGE_KEY = "auto_quiz_bank_v2";
 let bank = { single: [], multi: [], fill: [] };
 let mode = "single";
 let currentSet = [];
@@ -113,6 +108,7 @@ const uploadView = document.getElementById("uploadView");
 const quizView = document.getElementById("quizView");
 const fileInput = document.getElementById("fileInput");
 const uploadMsg = document.getElementById("uploadMsg");
+const uploadTip = document.getElementById("uploadTip");
 
 const quizEl = document.getElementById("quiz");
 const resultEl = document.getElementById("result");
@@ -121,23 +117,34 @@ const totalEl = document.getElementById("total");
 
 function shuffle(arr) { const a = arr.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
 function getPool() { return bank[mode]; }
-
-function showMsg(text) {
-  uploadMsg.textContent = text;
-  uploadMsg.classList.remove("hidden");
-}
+function showMsg(text) { uploadMsg.textContent = text; uploadMsg.classList.remove("hidden"); }
 function hideMsg() { uploadMsg.classList.add("hidden"); }
+function showTip(text) { uploadTip.textContent = text; uploadTip.classList.remove("hidden"); }
+function hideTip() { uploadTip.classList.add("hidden"); }
 
-// 解析纯文本
+// 兼容同行/分行排版的解析
 function parseText(text) {
-  const lines = text.replace(/\r/g, "").split("\n").map(l => l.trim()).filter(Boolean);
+  // 统一清理页码、特殊空格
+  let cleaned = text.replace(/\r/g, "")
+    .replace(/===== Page \d+ =====/g, "")
+    .replace(/第\s*\d+\s*页/g, "")
+    .replace(/[ \t]+/g, " ");
+
+  // 在选项字母前强制换行：比如 " A. " " B、" " C．"
+  cleaned = cleaned.replace(/\s*([A-E])[.、．]\s*/g, "\n$1. ");
+  // 在答案前换行
+  cleaned = cleaned.replace(/\s*(正确答案|答案)\s*[:：]\s*/g, "\n$1: ");
+  // 题号前换行
+  cleaned = cleaned.replace(/(^|\n)\s*(\d+)[.、．]\s*/g, "\n$2. ");
+
+  const lines = cleaned.split("\n").map(l => l.trim()).filter(Boolean);
   const single = [], multi = [], fill = [];
 
   const blocks = [];
   let cur = [];
   const qStart = /^(\d+)[.、．\s]/;
   lines.forEach(line => {
-    if (qStart.test(line)) {
+    if (qStart.test(line) && (cur.length === 0 || /答案|^[A-E][.、．]/.test(cur[cur.length-1]) || cur.length > 1)) {
       if (cur.length) blocks.push(cur);
       cur = [line];
     } else {
@@ -192,26 +199,28 @@ function parseText(text) {
 
 function finishParse(result) {
   bank = result;
-  const total = bank.single.length + bank.multi.length + bank.fill.length;
+  const s = bank.single.length, m = bank.multi.length, f = bank.fill.length;
+  const total = s + m + f;
   if (total === 0) {
     showMsg("没有识别出题目，请检查文档格式（题号、选项、答案是否分行）");
     return;
   }
   hideMsg();
+  showTip(`识别成功：单选 ${s} 题，多选 ${m} 题，填空 ${f} 题`);
   try { localStorage.setItem(STORAGE_KEY, JSON.stringify(bank)); } catch(e) {}
-  uploadView.classList.add("hidden");
-  quizView.classList.remove("hidden");
-  switchMode(bank.single.length ? "single" : (bank.multi.length ? "multi" : "fill"));
+  setTimeout(() => {
+    uploadView.classList.add("hidden");
+    quizView.classList.remove("hidden");
+    switchMode(s ? "single" : (m ? "multi" : "fill"));
+  }, 800);
 }
 
-// 读取 TXT
 function handleTxt(file) {
   const reader = new FileReader();
   reader.onload = e => finishParse(parseText(e.target.result));
   reader.readAsText(file, "UTF-8");
 }
 
-// 读取 DOCX
 function handleDocx(file) {
   const reader = new FileReader();
   reader.onload = e => {
@@ -223,7 +232,6 @@ function handleDocx(file) {
   reader.readAsArrayBuffer(file);
 }
 
-// 读取 PDF
 function handlePdf(file) {
   if (!window.pdfjsLib) { showMsg("pdf 解析库加载失败，请检查网络"); return; }
   const reader = new FileReader();
@@ -249,7 +257,7 @@ function handlePdf(file) {
 fileInput.addEventListener("change", e => {
   const file = e.target.files[0];
   if (!file) return;
-  hideMsg();
+  hideMsg(); hideTip();
   const lower = file.name.toLowerCase();
   if (lower.endsWith(".docx")) handleDocx(file);
   else if (lower.endsWith(".pdf")) handlePdf(file);
@@ -356,7 +364,7 @@ function submitMultiAll() {
   currentSet.forEach(qi => {
     const q = bank.multi[qi];
     const card = quizEl.querySelector(`.card[data-qi="${qi}"]`);
-    const selected = (multiSelected[qi] || []).slice().sort((a,b)=>a-b);
+    const selected = (multiSelected[qi] || []).sort((a,b)=>a-b);
     const expect = q.a.slice().sort((a,b)=>a-b);
     const ok = selected.length === expect.length && selected.every((v,i) => v === expect[i]);
     const buttons = card.querySelectorAll(".opt");
@@ -434,7 +442,6 @@ document.getElementById("wrongBtn").addEventListener("click", () => {
   startQuiz(wrongIndices, true);
 });
 
-// 页面加载：检查本地是否有上次题库
 (function init() {
   try {
     const saved = localStorage.getItem(STORAGE_KEY);
