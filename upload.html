@@ -24,9 +24,10 @@
   .btn { padding:10px 18px; border:none; border-radius:8px; background:#3b82f6; color:#fff; font-size:14px; cursor:pointer; }
   .btn:hover { background:#2563eb; }
   .btn.ghost { background:#e5e7eb; color:#333; }
+  .btn.ghost:hover { background:#d1d5db; }
+  .tabs { display:flex; gap:8px; justify-content:center; margin:12px 0 6px; flex-wrap:wrap; }
   .tab { padding:8px 18px; border-radius:20px; border:1px solid #cbd5e1; background:#fff; color:#334155; font-size:14px; cursor:pointer; }
   .tab.active { background:#3b82f6; color:#fff; border-color:#3b82f6; }
-  .tabs { display:flex; gap:8px; justify-content:center; margin:12px 0 6px; flex-wrap:wrap; }
   .bar { display:flex; gap:8px; flex-wrap:wrap; justify-content:center; margin-bottom:14px; }
   .card { background:#fff; border-radius:12px; padding:16px; box-shadow:0 1px 4px rgba(0,0,0,.06); margin-bottom:12px; }
   .qnum { color:#3b82f6; font-weight:600; margin-right:6px; }
@@ -97,7 +98,7 @@
 </div>
 
 <script>
-const STORAGE_KEY = "auto_quiz_bank_v2";
+const STORAGE_KEY = "auto_quiz_bank_v3";
 let bank = { single: [], multi: [], fill: [] };
 let mode = "single";
 let currentSet = [];
@@ -122,20 +123,19 @@ function hideMsg() { uploadMsg.classList.add("hidden"); }
 function showTip(text) { uploadTip.textContent = text; uploadTip.classList.remove("hidden"); }
 function hideTip() { uploadTip.classList.add("hidden"); }
 
-// 兼容同行/分行排版的解析
 function parseText(text) {
-  // 统一清理页码、特殊空格
+  // 清理页码、全角空格等
   let cleaned = text.replace(/\r/g, "")
     .replace(/===== Page \d+ =====/g, "")
     .replace(/第\s*\d+\s*页/g, "")
-    .replace(/[ \t]+/g, " ");
+    .replace(/[ \t\u3000]+/g, " ");
 
-  // 在选项字母前强制换行：比如 " A. " " B、" " C．"
-  cleaned = cleaned.replace(/\s*([A-E])[.、．]\s*/g, "\n$1. ");
-  // 在答案前换行
+  // 题号前统一换行：兼容 1. / 1· / 1、
+  cleaned = cleaned.replace(/(^|\n)\s*(\d+)[.、．·]\s*/g, "\n$2. ");
+  // 选项字母前强制换行：A· / A. / A、
+  cleaned = cleaned.replace(/\s*([A-E])[.、．·]\s*/g, "\n$1. ");
+  // 答案前换行
   cleaned = cleaned.replace(/\s*(正确答案|答案)\s*[:：]\s*/g, "\n$1: ");
-  // 题号前换行
-  cleaned = cleaned.replace(/(^|\n)\s*(\d+)[.、．]\s*/g, "\n$2. ");
 
   const lines = cleaned.split("\n").map(l => l.trim()).filter(Boolean);
   const single = [], multi = [], fill = [];
@@ -144,7 +144,7 @@ function parseText(text) {
   let cur = [];
   const qStart = /^(\d+)[.、．\s]/;
   lines.forEach(line => {
-    if (qStart.test(line) && (cur.length === 0 || /答案|^[A-E][.、．]/.test(cur[cur.length-1]) || cur.length > 1)) {
+    if (qStart.test(line)) {
       if (cur.length) blocks.push(cur);
       cur = [line];
     } else {
@@ -159,10 +159,18 @@ function parseText(text) {
     let isMulti = /多选/.test(first) || /\(多选\)/.test(first) || /（多选）/.test(first);
     let isFill = /填空|____/.test(joined) && !/[A-E][.、．\s]/.test(joined);
 
-    const title = first.replace(/^\d+[.、．\s]*/, "")
+    let title = first.replace(/^\d+[.、．\s]*/, "")
       .replace(/\((单选|多选)题?\)/g, "")
       .replace(/（(单选|多选)题?）/g, "")
       .trim();
+
+    // 题干括号里带答案，如 题（A）
+    let ansFromTitle = null;
+    const titleAnsMatch = title.match(/[（(]([A-E]+)[）)]\s*$/);
+    if (titleAnsMatch) {
+      ansFromTitle = titleAnsMatch[1];
+      title = title.replace(/[（(][A-E]+[）)]\s*$/, "").trim();
+    }
 
     const opts = [];
     const optRe = /^([A-E])[.、．\s]+(.+)$/;
@@ -182,15 +190,22 @@ function parseText(text) {
       return;
     }
 
-    const ansMatch = answerLine.match(/^(?:答案|正确答案)[:：]\s*([A-E]+)/);
-    if (!ansMatch) return;
-    const ansLetters = ansMatch[1].split("").map(l => l.charCodeAt(0) - 65);
+    let ansLetters = [];
+    if (answerLine) {
+      const m = answerLine.match(/^(?:答案|正确答案)[:：]\s*([A-E]+)/);
+      if (m) ansLetters = m[1].split("").map(l => l.charCodeAt(0) - 65);
+    }
+    if (!ansLetters.length && ansFromTitle) {
+      ansLetters = ansFromTitle.split("").map(l => l.charCodeAt(0) - 65);
+    }
+
     const options = opts.map(o => o.text);
 
+    // 没答案也保留：a: -1 表示未设答案（自测不判分）
     if (ansLetters.length > 1 || isMulti) {
       multi.push({ q: title, o: options, a: ansLetters });
     } else {
-      single.push({ q: title, o: options, a: ansLetters[0] });
+      single.push({ q: title, o: options, a: ansLetters.length ? ansLetters[0] : -1 });
     }
   });
 
@@ -202,11 +217,11 @@ function finishParse(result) {
   const s = bank.single.length, m = bank.multi.length, f = bank.fill.length;
   const total = s + m + f;
   if (total === 0) {
-    showMsg("没有识别出题目，请检查文档格式（题号、选项、答案是否分行）");
+    showMsg("没有识别出题目，请检查文档格式");
     return;
   }
   hideMsg();
-  showTip(`识别成功：单选 ${s} 题，多选 ${m} 题，填空 ${f} 题`);
+  showTip(`识别成功：单选 ${s} 题，多选 ${m} 题，填空 ${f} 题（其中无答案题可自测）`);
   try { localStorage.setItem(STORAGE_KEY, JSON.stringify(bank)); } catch(e) {}
   setTimeout(() => {
     uploadView.classList.add("hidden");
@@ -224,7 +239,7 @@ function handleTxt(file) {
 function handleDocx(file) {
   const reader = new FileReader();
   reader.onload = e => {
-    if (!window.mammoth) { showMsg("docx 解析库加载失败，请换用 .txt 或检查网络"); return; }
+    if (!window.mammoth) { showMsg("docx 解析库加载失败"); return; }
     mammoth.extractRawText({ arrayBuffer: e.target.result })
       .then(res => finishParse(parseText(res.value)))
       .catch(err => showMsg("解析 Word 失败：" + err.message));
@@ -233,7 +248,7 @@ function handleDocx(file) {
 }
 
 function handlePdf(file) {
-  if (!window.pdfjsLib) { showMsg("pdf 解析库加载失败，请检查网络"); return; }
+  if (!window.pdfjsLib) { showMsg("pdf 解析库加载失败"); return; }
   const reader = new FileReader();
   reader.onload = async e => {
     try {
@@ -340,11 +355,15 @@ function chooseSingle(card, qi, oi) {
   const buttons = card.querySelectorAll(".opt");
   buttons.forEach((b, i) => {
     b.classList.add("disabled");
-    if (i === q.a) b.classList.add("correct");
-    if (i === oi && oi !== q.a) b.classList.add("wrong");
+    if (q.a >= 0) {
+      if (i === q.a) b.classList.add("correct");
+      if (i === oi && oi !== q.a) b.classList.add("wrong");
+    } else {
+      if (i === oi) b.classList.add("selected");
+    }
   });
   answered++;
-  if (oi === q.a) correct++; else wrongIndices.push(qi);
+  if (q.a >= 0 && oi === q.a) correct++; else if (q.a >= 0) wrongIndices.push(qi);
   if (answered === currentSet.length) showResult();
 }
 
@@ -366,7 +385,7 @@ function submitMultiAll() {
     const card = quizEl.querySelector(`.card[data-qi="${qi}"]`);
     const selected = (multiSelected[qi] || []).sort((a,b)=>a-b);
     const expect = q.a.slice().sort((a,b)=>a-b);
-    const ok = selected.length === expect.length && selected.every((v,i) => v === expect[i]);
+    const ok = expect.length ? (selected.length === expect.length && selected.every((v,i) => v === expect[i])) : true;
     const buttons = card.querySelectorAll(".opt");
     buttons.forEach((b, i) => {
       b.classList.add("disabled");
@@ -406,7 +425,7 @@ function showResult() {
   const total = currentSet.length;
   const rate = total ? Math.round(correct / total * 100) : 0;
   document.getElementById("scoreText").textContent = rate + "%";
-  document.getElementById("detailText").textContent = `答对 ${correct} / ${total} 题，错 ${total - correct} 题`;
+  document.getElementById("detailText").textContent = `答对 ${correct} / ${total} 题，错 ${total - correct} 题（未设答案的不计错）`;
   resultEl.classList.remove("hidden");
 }
 
@@ -418,7 +437,7 @@ function switchMode(newMode) {
   submitArea.dataset.done = "";
   submitArea.classList.add("hidden");
   if (!bank[mode].length) {
-    quizEl.innerHTML = `<div class="card">这个题型目前 0 题（可能文档里没识别到，或格式不支持自动解析）</div>`;
+    quizEl.innerHTML = `<div class="card">这个题型目前 0 题</div>`;
     totalEl.textContent = 0;
     resultEl.classList.add("hidden");
     return;
